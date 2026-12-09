@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>תשלומי מזומן</title>
+<meta name="claude:search" content="A Hebrew right-to-left tracker for a fitness studio's cash-paying clients. Each row holds a client's name, phone, plan, amount and the date their membership runs out, sorted by what expires first with colour-coded status. People add, edit, renew and delete entries; it works like a receipt ledger or a membership-renewal list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical studio front-desk tool
+   IDEA: a cash receipt ledger — each client a torn-off stub with a due date
+   PICTURE: the ledger itself, with a large "due tomorrow" strip on top
+   COLOUR and TYPE: deep ink + paper white, one coral accent for "due"; Rubik
+   LAYOUT: title, summary strip, add form, list of stubs; stacks on phone */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#121416);--card:light-dark(#ffffff,#1c1f22);--ink:light-dark(#16191c,#eef0f2);--mute:light-dark(#5d646b,#9aa3ab);--line:light-dark(#e3e1da,#2c3136);--acc:light-dark(#e2553b,#ff7a5c);--warn:light-dark(#b7791f,#f0b44c);--ok:light-dark(#2f7d5b,#5cc293);--pill:light-dark(#f0eee8,#262a2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1000px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 24px}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:24px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.sum b{display:block;font-size:clamp(24px,4vw,34px);line-height:1.1}
+.sum span{color:var(--mute);font-size:14px}
+.sum .hot{background:var(--acc);border-color:var(--acc);color:#fff}.sum .hot span{color:#fff;opacity:.9}
+form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:22px}
+form h2{grid-column:1/-1;margin:0;font-size:18px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.c2{grid-column:span 2}.c3{grid-column:span 3}.c6{grid-column:1/-1}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.acts{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-weight:500;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--pill);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tools input{flex:1 1 220px}
+.list{display:grid;gap:10px}
+.stub{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;border-inline-start:6px solid var(--ok)}
+.stub.due{border-inline-start-color:var(--acc)}.stub.soon{border-inline-start-color:var(--warn)}.stub.over{border-inline-start-color:var(--acc);background:light-dark(#fff4f1,#2a1d1a)}
+.nm{font-weight:700;font-size:18px}
+.meta{color:var(--mute);font-size:14px;display:flex;gap:6px 14px;flex-wrap:wrap}
+.meta span{white-space:nowrap}
+.right{text-align:end;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.date{font-weight:700;white-space:nowrap}
+.tag{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--pill);white-space:nowrap}
+.due .tag,.over .tag{background:var(--acc);color:#fff}.soon .tag{background:var(--warn);color:#fff}
+.row{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.row button{min-height:36px;padding:0 12px;font-size:14px}
+.empty,.msg{color:var(--mute);text-align:center;padding:30px 10px}
+.msg.err{color:var(--acc)}
+@media(max-width:700px){form{grid-template-columns:repeat(2,minmax(0,1fr))}.c2,.c3{grid-column:span 1}.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){form{grid-template-columns:minmax(0,1fr)}.c2,.c3{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>תשלומי מזומן</h1>
+<p class="sub">מי משלם במזומן, כמה, ועד מתי בתוקף. יום לפני שהתוקף נגמר תגיע תזכורת במייל.</p>
+<div class="sum" id="sum"></div>
+<form id="f" autocomplete="off">
+<h2 id="ft">לקוח חדש</h2>
+<label class="c2">שם<input id="name" required></label>
+<label class="c2">טלפון<input id="phone" type="tel" inputmode="tel"></label>
+<label class="c2">סוג מנוי<input id="plan" list="plans" placeholder="למשל: כרטיסייה 18"></label>
+<datalist id="plans"><option value="חודשי"><option value="כרטיסייה 10"><option value="כרטיסייה 18"><option value="שנתי"></datalist>
+<label class="c2">סכום (₪)<input id="amount" type="number" min="0" inputmode="decimal"></label>
+<label class="c2">תאריך תשלום<input id="paid" type="date"></label>
+<label class="c2">בתוקף עד<input id="exp" type="date" required></label>
+<label class="c6">הערות<input id="notes"></label>
+<div class="acts"><button class="pri" type="submit" id="save">שמירה</button><button type="button" id="cancel" hidden>ביטול עריכה</button></div>
+</form>
+<div class="tools"><input id="q" type="search" placeholder="חיפוש לפי שם או טלפון"></div>
+<div class="list" id="list"><div class="msg">טוען…</div></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const today=()=>ymd(new Date());
+const days=s=>Math.round((parse(s)-parse(today()))/864e5);
+const heDate=s=>{if(!s)return '';const d=parse(s);return pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear()};
+let db=null,items=[],editing=null;
+function status(it){const n=days(it.exp);if(n<0)return['over','פג לפני '+(-n)+' ימים'];if(n===0)return['over','פג היום'];if(n===1)return['due','פג מחר'];if(n<=7)return['soon','עוד '+n+' ימים'];return['ok','בתוקף']}
+function render(){
+  const q=$('q').value.trim();
+  const rows=items.filter(it=>!q||(it.name||'').includes(q)||(it.phone||'').includes(q)).sort((a,b)=>(a.exp||'').localeCompare(b.exp||''));
+  const c={over:0,due:0,soon:0,all:items.length};
+  items.forEach(it=>{const s=status(it)[0];if(c[s]!==undefined)c[s]++});
+  $('sum').innerHTML=`<div class="${c.due?'hot':''}"><b>${c.due}</b><span>פג מחר</span></div><div><b>${c.over}</b><span>פג / לא שילמו</span></div><div><b>${c.soon}</b><span>בשבוע הקרוב</span></div><div><b>${c.all}</b><span>סה״כ לקוחות</span></div>`;
+  if(!items.length){$('list').innerHTML='<div class="empty">עוד אין לקוחות. מוסיפים בטופס למעלה.</div>';return}
+  if(!rows.length){$('list').innerHTML='<div class="empty">לא נמצא.</div>';return}
+  $('list').innerHTML=rows.map(it=>{const [cls,txt]=status(it);return `<div class="stub ${cls}">
+<div><div class="nm">${esc(it.name)}</div><div class="meta">${it.plan?`<span>${esc(it.plan)}</span>`:''}${it.amount?`<span>${esc(it.amount)} ₪</span>`:''}${it.phone?`<span dir="ltr">${esc(it.phone)}</span>`:''}${it.paid?`<span>שולם ${esc(heDate(it.paid))}</span>`:''}</div>${it.notes?`<div class="meta">${esc(it.notes)}</div>`:''}</div>
+<div class="right"><span class="date">עד ${esc(heDate(it.exp))}</span><span class="tag">${esc(txt)}</span></div>
+<div class="row"><button data-a="renew" data-id="${esc(it.id)}">שילם – חידוש</button><button data-a="edit" data-id="${esc(it.id)}">עריכה</button><button data-a="del" data-id="${esc(it.id)}">מחיקה</button></div></div>`}).join('');
+}
+function fill(it){$('name').value=it?.name||'';$('phone').value=it?.phone||'';$('plan').value=it?.plan||'';$('amount').value=it?.amount||'';$('paid').value=it?.paid||'';$('exp').value=it?.exp||'';$('notes').value=it?.notes||''}
+function startEdit(it,title){editing=it?.id||null;fill(it);$('ft').textContent=title;$('cancel').hidden=!editing;$('f').scrollIntoView({behavior:'smooth'});$('name').focus()}
+$('cancel').onclick=()=>{editing=null;fill(null);$('ft').textContent='לקוח חדש';$('cancel').hidden=true};
+$('q').oninput=render;
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db)return;
+  const data={name:$('name').value.trim(),phone:$('phone').value.trim(),plan:$('plan').value.trim(),amount:$('amount').value?Number($('amount').value):null,paid:$('paid').value||null,exp:$('exp').value,notes:$('notes').value.trim(),updated:new Date().toISOString()};
+  if(!data.name||!data.exp)return;
+  const id=editing||('p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  $('save').disabled=true;
+  try{await db.doc('payers/'+id).set(data);$('cancel').onclick()}catch(err){alertMsg('השמירה נכשלה, נסו שוב')}
+  $('save').disabled=false;
+});
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b||!db)return;const it=items.find(x=>x.id===b.dataset.id);if(!it)return;
+  if(b.dataset.a==='edit')startEdit(it,'עריכת '+it.name);
+  if(b.dataset.a==='renew'){const n={...it,paid:today()};const d=parse(it.exp&&days(it.exp)>0?it.exp:today());d.setMonth(d.getMonth()+1);n.exp=ymd(d);startEdit(n,'חידוש: '+it.name+' (בדקו את התאריך והסכום)');editing=it.id;$('cancel').hidden=false}
+  if(b.dataset.a==='del'){if(b.dataset.c){try{await db.doc('payers/'+it.id).delete()}catch(err){alertMsg('המחיקה נכשלה')}}else{b.dataset.c='1';b.textContent='ללחוץ שוב למחיקה';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='מחיקה'}},4000)}}
+});
+function alertMsg(t){$('list').insertAdjacentHTML('afterbegin',`<div class="msg err">${esc(t)}</div>`)}
+const timer=setTimeout(()=>{if(!db)$('list').innerHTML='<div class="msg err">לא הצלחתי לטעון את הנתונים. צריך להיות מחוברים ל-Claude.</div>'},10000);
+(window.claude?window.claude.use('db'):Promise.resolve(null)).catch(()=>null).then(d=>{
+  if(!d){clearTimeout(timer);$('list').innerHTML='<div class="msg err">שמירת נתונים לא זמינה בתצוגה הזו. פתחו את הדף ב-claude.ai כשאתם מחוברים.</div>';return}
+  db=d;
+  db.collection('payers').onSnapshot(s=>{clearTimeout(timer);items=s.docs.map(x=>({id:x.id,...x.data()}));render()},()=>{clearTimeout(timer);$('list').innerHTML='<div class="msg err">שגיאה בטעינת הנתונים.</div>'});
+});
+}
+</script>
+</body>
+</html>
