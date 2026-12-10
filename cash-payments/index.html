@@ -56,11 +56,17 @@ label{display:flex;flex-direction:column;gap:6px;font-size:15px}
 .full{grid-column:1/-1}
 .x{position:absolute;inset-inline-end:14px;top:14px;min-height:36px;padding:0 10px;border:0;background:none;font-size:22px}
 .del{grid-column:1/-1;border:0;background:none;color:var(--red)}
+.lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:20px}
+.lock form{width:min(360px,100%);display:grid;gap:14px;text-align:center}
+.lock h2{margin:0;font-size:28px}
+.lock .err{min-height:22px;font-size:15px}
+body.locked .wrap{visibility:hidden}
 @media(prefers-reduced-motion:no-preference){.toast{animation:up .2s ease-out}@keyframes up{from{transform:translateY(20px);opacity:0}}}
 @media(max-width:480px){.cd{flex-wrap:wrap}.btns{width:100%}.tile{padding:14px 6px}}
 </style>
 </head>
-<body>
+<body class="locked">
+<div class="lock" id="lock"><form id="lf" autocomplete="off"><h2>תשלומי מתאמנים</h2><label for="code">קוד כניסה</label><input id="code" type="password" autocomplete="off" autofocus><button class="pri" type="submit">כניסה</button><div class="err" id="lerr"></div></form></div>
 <div class="wrap">
 <h1>תשלומי מתאמנים</h1>
 <div class="today" id="today"></div>
@@ -146,11 +152,18 @@ $('f').addEventListener('submit',async e=>{e.preventDefault();if(!db)return;
   $('save').disabled=true;if(await save(id,data))$('dlg').close();$('save').disabled=false});
 $('del').onclick=async()=>{const d=$('del');if(!d.dataset.c){d.dataset.c='1';d.textContent='ללחוץ שוב כדי למחוק';return}
   try{await db.doc('payers/'+editing).delete();$('dlg').close()}catch(e){toast('המחיקה נכשלה')}};
+const HASH='ee9610011d13dc420777bb415487cd4e124c3b0619951a14687e1bd9ad0498b6';
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+$('lf').addEventListener('submit',async e=>{e.preventDefault();
+  if(await sha($('code').value.trim())===HASH){$('lock').remove();document.body.classList.remove('locked');start()}
+  else{$('lerr').textContent='קוד שגוי';$('code').value='';$('code').focus()}});
+function start(){
 const timer=setTimeout(()=>{if(!db)$('out').innerHTML='<div class="msg err">לא הצלחתי לטעון את הנתונים. צריך להיות מחוברים ל-Claude.</div>'},10000);
 (window.claude?window.claude.use('db'):Promise.resolve(null)).catch(()=>null).then(d=>{
   if(!d){clearTimeout(timer);$('out').innerHTML='<div class="msg err">שמירת נתונים לא זמינה בתצוגה הזו. פתחו את הדף ב-claude.ai כשאתם מחוברים.</div>';return}
   db=d;db.collection('payers').onSnapshot(s=>{clearTimeout(timer);items=s.docs.map(x=>({id:x.id,...x.data()}));render()},()=>{clearTimeout(timer);$('out').innerHTML='<div class="msg err">שגיאה בטעינת הנתונים.</div>'});
 });
+}
 }
 </script>
 </body>
